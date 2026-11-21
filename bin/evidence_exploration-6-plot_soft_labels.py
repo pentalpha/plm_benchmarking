@@ -274,11 +274,13 @@ def draw_panel_a_scatter(
     bg_color="#dcdcdc",
     seed=42,
     title="A. Classification Performance with Random Soft Label Values",
+    point_size=300,
+    legend_fontsize=11.0,
 ):
     """Render Panel A: Classification Performance with Random Soft Label Values."""
     df_plot = build_long_scatter_df(df, palette=SOFT_LABEL_COLORS)
     df_shuffled = df_plot.sample(frac=1.0, random_state=seed).reset_index(drop=True)
-    sizes = [300] * len(df_shuffled)
+    sizes = [point_size] * len(df_shuffled)
     face_rgba = [to_rgba(c, alpha=fill_alpha) for c in df_shuffled["color"]]
 
     ax.set_facecolor(bg_color)
@@ -306,8 +308,10 @@ def draw_panel_a_scatter(
     ax.axhspan(90.0, 100.0, color="#6D863C", alpha=0.14, zorder=1)
 
     trans_y = ax.get_yaxis_transform()
+    x_a = -0.075
+    x_b = -0.057
     ax.plot(
-        [-0.082, -0.082],
+        [x_a, x_a],
         [90.0, 100.0],
         transform=trans_y,
         color=elite_color,
@@ -317,7 +321,7 @@ def draw_panel_a_scatter(
         zorder=6,
     )
     ax.plot(
-        [-0.082, -0.064],
+        [x_a, x_b],
         [90.0, 90.0],
         transform=trans_y,
         color=elite_color,
@@ -326,7 +330,7 @@ def draw_panel_a_scatter(
         zorder=6,
     )
     ax.plot(
-        [-0.082, -0.064],
+        [x_a, x_b],
         [100.0, 100.0],
         transform=trans_y,
         color=elite_color,
@@ -335,9 +339,9 @@ def draw_panel_a_scatter(
         zorder=6,
     )
     ax.text(
-        -0.122,
+        -0.11,
         95.0,
-        f"Elite ({n_elite} tests)",
+        f"Elite\n({n_elite} tests)",
         transform=trans_y,
         rotation=90,
         ha="center",
@@ -357,7 +361,7 @@ def draw_panel_a_scatter(
     )
 
     ax.set_xlabel("Soft Label Value", fontsize=12, fontweight="bold")
-    ax.set_ylabel("Normalized Overall Score (%)", fontsize=12, fontweight="bold", labelpad=20)
+    ax.set_ylabel("Normalized\nOverall Score (%)", fontsize=12, fontweight="bold", labelpad=12)
     ax.set_title(title, fontsize=14, fontweight="bold", pad=10)
     ax.set_yticks([0, 20, 40, 60, 80, 90, 100])
     ax.set_xticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
@@ -385,7 +389,7 @@ def draw_panel_a_scatter(
         bbox_to_anchor=(0.98, 0.02),
         framealpha=0.92,
         facecolor="white",
-        fontsize=11,
+        fontsize=legend_fontsize,
     )
 
 
@@ -953,7 +957,7 @@ def export_publication_excel(df, float_stats_df, pattern_stats_df, mined_rules_d
 # =============================================================================
 def draw_notation_legend_box(ax_leg):
     """
-    Draw a clean publication-grade notation & terminology legend outside Panel C on the right,
+    Draw a clean publication-grade notation & terminology legend directly below Panel B,
     explaining Real-, Virt-, Neg, Pos, Med(·), Marg(·,·), and logical operators.
     """
     ax_leg.axis("off")
@@ -962,13 +966,13 @@ def draw_notation_legend_box(ax_leg):
 
     # Outer card matching matplotlib's legend aesthetic
     card = mpatches.FancyBboxPatch(
-        (0.02, 0.04),
-        0.96,
-        0.92,
-        boxstyle="round,pad=0.02,rounding_size=0.03",
+        (0.015, 0.015),
+        0.97,
+        0.97,
+        boxstyle="round,pad=0.015,rounding_size=0.025",
         facecolor="#fafafa",
         edgecolor="#bdbdbd",
-        linewidth=1.1,
+        linewidth=1.15,
         zorder=1,
     )
     ax_leg.add_patch(card)
@@ -976,23 +980,23 @@ def draw_notation_legend_box(ax_leg):
     # Header bar
     ax_leg.text(
         0.50,
-        0.915,
+        0.975,
         "Notation & Group Legend",
         ha="center",
         va="top",
-        fontsize=11.0,
+        fontsize=10,
         fontweight="bold",
         color="#1a1a1a",
         zorder=2,
     )
-    ax_leg.plot([0.07, 0.93], [0.855, 0.855], color="#d0d0d0", linewidth=1.0, zorder=2)
+    ax_leg.plot([0.05, 0.95], [0.89, 0.89], color="#d0d0d0", linewidth=1.0, zorder=2)
 
     entries = [
         ("Soft Label Groups", None, True),
         ("Pos", "{PHY+, CT+}  (Positives)", False),
         ("Neg", "{PHY-, CT-, DE-, RF-, CD-}", False),
-        ("Real-", "{PHY-, CT-, DE-}  (Real neg.)", False),
-        ("Virt-", "{RF-, CD-}  (Virtual neg.)", False),
+        ("Real-", "{PHY-, CT-, DE-}  (Real negatives)", False),
+        ("Virt-", "{RF-, CD-}  (Virtual negatives)", False),
         ("Functions & Metrics", None, True),
         ("Med(X)", "Median value of set X", False),
         ("Marg(X,Y)", "min(Y) - max(X)", False),
@@ -1002,45 +1006,45 @@ def draw_notation_legend_box(ax_leg):
         ("0.5", "Natural polarity midpoint", False),
     ]
 
-    y_cur = 0.81
+    y_cur = 0.835
     for key, desc, is_header in entries:
         if is_header:
-            y_cur -= 0.020
+            y_cur -= 0.024
             ax_leg.text(
-                0.07,
+                0.055,
                 y_cur,
                 key,
                 ha="left",
                 va="center",
-                fontsize=9.5,
+                fontsize=9,
                 fontweight="bold",
                 color="#250C6F",
                 zorder=2,
             )
-            y_cur -= 0.052
+            y_cur -= 0.060
         else:
             ax_leg.text(
-                0.065,
+                0.055,
                 y_cur,
                 f"{key}:",
                 ha="left",
                 va="center",
-                fontsize=8.8,
+                fontsize=8.5,
                 fontweight="bold",
                 color="#222222",
                 zorder=2,
             )
             ax_leg.text(
-                0.355,
+                0.285,
                 y_cur,
                 desc,
                 ha="left",
                 va="center",
-                fontsize=8.4,
+                fontsize=8,
                 color="#333333",
                 zorder=2,
             )
-            y_cur -= 0.064
+            y_cur -= 0.068
 
 
 def plot_relationships(
@@ -1050,46 +1054,51 @@ def plot_relationships(
     bool_pattern_cols,
     evi_exp_res_dir,
 ):
-    """Create the unified 4-panel figure (`soft_optimization_relationships.png`)."""
-    fig = plt.figure(figsize=(25.5, 15.2), facecolor="white")
+    """Create the unified 4-panel vertical portrait-page figure (`soft_optimization_relationships.png`)."""
+    # Portrait page aspect ratio (~1 : 1.38) sized for crisp readability on an MDPI A4 PDF page
+    fig = plt.figure(figsize=(14.4, 18), facecolor="white")
 
+    # 3 vertical rows:
+    #   Row 1: Panel A (left, >=60% width) + Panel B & Notation Legend stacked on the right
+    #   Row 2: Panel C (full width)
+    #   Row 3: Panel D (full width)
     outer_gs = gridspec.GridSpec(
-        1, 2, figure=fig, width_ratios=[0.88, 1.62], wspace=0.35
+        3, 1, figure=fig, height_ratios=[1, 0.90, 1.3], hspace=0.285
     )
 
-    gs_left = gridspec.GridSpecFromSubplotSpec(
-        2, 1, subplot_spec=outer_gs[0], height_ratios=[2.50, 0.52], hspace=0.22
+    gs_row1 = gridspec.GridSpecFromSubplotSpec(
+        1, 2, subplot_spec=outer_gs[0], width_ratios=[0.63, 0.37], wspace=0.12
     )
-    ax_a = fig.add_subplot(gs_left[0, 0])
-    ax_b = fig.add_subplot(gs_left[1, 0])
+    ax_a = fig.add_subplot(gs_row1[0, 0])
 
-    gs_right = gridspec.GridSpecFromSubplotSpec(
-        2, 1, subplot_spec=outer_gs[1], height_ratios=[0.95, 1.25], hspace=0.32
+    gs_b_col = gridspec.GridSpecFromSubplotSpec(
+        2, 1, subplot_spec=gs_row1[0, 1], height_ratios=[0.42, 0.58], hspace=0.07
     )
-    # Split top-right row into Panel C (left) and the new Notation Legend (outside C, on the right)
-    gs_c_row = gridspec.GridSpecFromSubplotSpec(
-        1, 2, subplot_spec=gs_right[0, 0], width_ratios=[1.0, 0.25], wspace=0.025
-    )
-    ax_c = fig.add_subplot(gs_c_row[0, 0])
-    ax_c_leg = fig.add_subplot(gs_c_row[0, 1])
+    ax_b = fig.add_subplot(gs_b_col[0, 0])
+    ax_b_leg = fig.add_subplot(gs_b_col[1, 0])
+
+    ax_c = fig.add_subplot(outer_gs[1])
 
     gs_d = gridspec.GridSpecFromSubplotSpec(
-        1, 3, subplot_spec=gs_right[1, 0], wspace=0.04
+        1, 3, subplot_spec=outer_gs[2], wspace=0.04
     )
     ax_d_list = [fig.add_subplot(gs_d[0, i]) for i in range(3)]
 
     # -------------------------------------------------------------------------
-    # PANEL A & PANEL B
+    # ROW 1: PANEL A (Left) & PANEL B + NOTATION LEGEND (Right)
     # -------------------------------------------------------------------------
     draw_panel_a_scatter(
         ax_a,
         df,
         title="A. Classification Performance with Random Soft Label Values",
+        point_size=175,
+        legend_fontsize=9.5,
     )
     draw_panel_b_evi_values_scale(ax_b, df)
+    draw_notation_legend_box(ax_b_leg)
 
     # -------------------------------------------------------------------------
-    # PANEL C: Diverging Continuous Soft Labels & Margins Impact + Right Notation Legend
+    # ROW 2: PANEL C (Full Width) — Diverging Continuous Soft Labels & Margins
     # -------------------------------------------------------------------------
     all_runs_flt = float_stats_df[float_stats_df["Subset"] == "All_Runs"].copy()
     all_runs_flt["_abs_r"] = all_runs_flt["Spearman_r"].abs()
@@ -1139,7 +1148,7 @@ def plot_relationships(
                 f"R={r_val:+.2f}, P-value={p_num}",
                 va="center",
                 ha=ha_align,
-                fontsize=8.2,
+                fontsize=8.4,
                 color=text_colors_c[ont],
                 fontweight="bold",
             )
@@ -1148,28 +1157,25 @@ def plot_relationships(
         ax_c.axhline(idx + 0.5, color="#e0e0e0", linestyle="-", linewidth=0.8)
 
     ax_c.set_yticks(y_pos)
-    ax_c.set_yticklabels([parse_label_name(col) for col in all_float_order], fontsize=11, fontweight="bold")
+    ax_c.set_yticklabels([parse_label_name(col) for col in all_float_order], fontsize=10.5, fontweight="bold")
     ax_c.tick_params(axis="x", labelsize=10.0)
-    ax_c.set_xlim(-1.28, 1.15)
+    ax_c.set_xlim(-1.26, 1.16)
     ax_c.set_xlabel(
         "Spearman Rank Correlation (Negative Left, Positive Right)",
-        fontsize=12,
+        fontsize=11.5,
         fontweight="bold",
     )
     ax_c.set_title(
         "C. Correlation Between Soft Label Characteristics and Classification Performance",
-        fontsize=14,
+        fontsize=13.5,
         fontweight="bold",
         pad=10,
     )
-    ax_c.legend(title="Ontology", loc="lower right", framealpha=0.95, fontsize=10.5, title_fontsize=11.5)
+    ax_c.legend(title="Ontology", loc="lower right", framealpha=0.95, fontsize=10.0, title_fontsize=11.0)
     ax_c.grid(True, axis="x", linestyle="--", alpha=0.4)
 
-    # Render the additional notation/terminology legend outside C on the right
-    draw_notation_legend_box(ax_c_leg)
-
     # -------------------------------------------------------------------------
-    # PANEL D: Patterns Associated With 'Elite' Performance (>= 90%)
+    # ROW 3: PANEL D (Full Width) — Patterns Associated With 'Elite' Performance
     # -------------------------------------------------------------------------
     pat_p_lookup = pattern_stats_df.set_index(["Subset", "Pattern"])
 
@@ -1254,13 +1260,13 @@ def plot_relationships(
         s_min, s_max = float(ont_scores.min()), float(ont_scores.max())
         pad = (s_max - s_min) * 0.05
         ax_d.set_xlim(s_min - pad, s_max + pad)
-        ax_d.set_title(ONTOLOGY_TITLES[ont], fontsize=13, fontweight="bold", pad=2)
-        ax_d.tick_params(axis="x", labelsize=10.0)
+        ax_d.set_title(ONTOLOGY_TITLES[ont], fontsize=12.0, fontweight="bold", pad=3)
+        ax_d.tick_params(axis="x", labelsize=9.8)
         ax_d.grid(True, axis="x", linestyle="--", alpha=0.45)
 
         if idx_ont == 0:
             ax_d.set_ylabel("")
-            ax_d.tick_params(axis="y", labelsize=9.6)
+            ax_d.tick_params(axis="y", labelsize=9.2)
             for lbl in ax_d.get_yticklabels():
                 lbl.set_fontweight("bold")
             ax_d.spines["right"].set_visible(False)
@@ -1268,8 +1274,8 @@ def plot_relationships(
                 title="Rule State",
                 loc="lower left",
                 framealpha=0.95,
-                fontsize=9.0,
-                title_fontsize=9.5,
+                fontsize=8.8,
+                title_fontsize=9.3,
             )
         else:
             ax_d.set_ylabel("")
@@ -1282,7 +1288,7 @@ def plot_relationships(
                 ax_d.get_legend().remove()
 
         if idx_ont == 1:
-            ax_d.set_xlabel("Overall Score (%)", fontsize=12, fontweight="bold", labelpad=6)
+            ax_d.set_xlabel("Overall Score (%)", fontsize=11.5, fontweight="bold", labelpad=6)
         else:
             ax_d.set_xlabel("")
 
@@ -1291,13 +1297,13 @@ def plot_relationships(
                 p_all = pat_p_lookup.loc[("All_Runs", pat_col), "MannWhitney_p_adj_BH"]
                 p_num = format_pvalue_number(p_all)
                 ax_d.text(
-                    1.025,
+                    1.022,
                     r_i,
                     f"P-Value={p_num}",
                     transform=ax_d.get_yaxis_transform(),
                     ha="left",
                     va="center",
-                    fontsize=9.2,
+                    fontsize=9.0,
                     fontweight="bold",
                     color="#1f4599" if p_all < 0.001 else "#333333",
                     clip_on=False,
@@ -1305,24 +1311,51 @@ def plot_relationships(
 
     ax_d_list[1].text(
         0.5,
-        1.04,
+        1.038,
         "D. Patterns Associated With 'Elite' Performance (>= 90%)",
         transform=ax_d_list[1].transAxes,
         ha="center",
         va="bottom",
-        fontsize=14,
+        fontsize=13.5,
         fontweight="bold",
     )
 
-    fig.subplots_adjust(left=0.058, right=0.935, top=0.945, bottom=0.05)
-    # Shift Notation Legend closer to the figure right edge (aligning with Panel D P-values)
-    # and give Panel C the reclaimed horizontal space
+    # Align outer edges across all 3 rows so labels + plots span the full portrait page cleanly
+    fig.subplots_adjust(left=0.095, right=0.975, top=0.962, bottom=0.042)
+
+    # Row 1 horizontal tuning: Panel A >= 60% of row width, Panel B + Legend cleanly on the right
+    pos_a0 = ax_a.get_position()
+    pos_b0 = ax_b.get_position()
+    pos_bl0 = ax_b_leg.get_position()
+
+    row1_left = 0.095
+    row1_right = 0.985
+    row1_total = row1_right - row1_left
+    a_w = row1_total * 0.615
+    gap_ab = 0.055  # space for A -> B arrow + Panel B y-ticks (MF, BP, CC)
+    b_x0 = row1_left + a_w + gap_ab
+    b_w = row1_right - b_x0
+
+    ax_a.set_position([row1_left, pos_a0.y0, a_w, pos_a0.height])
+    ax_b.set_position([b_x0, pos_b0.y0, b_w, pos_b0.height])
+    # Slightly wider Notation Legend box beneath B so it aligns with B's labels on left and right
+    ax_b_leg.set_position([b_x0 - 0.028, pos_bl0.y0, b_w + 0.028, pos_bl0.height])
+
+    # Row 2 horizontal tuning: Panel C full width (leaving room for y-labels on left)
     pos_c0 = ax_c.get_position()
-    pos_l0 = ax_c_leg.get_position()
-    new_leg_x0 = pos_l0.x0 + 0.044
-    new_leg_w = 0.992 - new_leg_x0
-    ax_c_leg.set_position([new_leg_x0, pos_l0.y0, new_leg_w, pos_l0.height])
-    ax_c.set_position([pos_c0.x0, pos_c0.y0, (new_leg_x0 - 0.015) - pos_c0.x0, pos_c0.height])
+    c_left = 0.165
+    c_right = 0.985
+    ax_c.set_position([c_left, pos_c0.y0, c_right - c_left, pos_c0.height])
+
+    # Row 3 horizontal tuning: Panel D full width (room for rule labels on left & P-Values on right)
+    d_left = 0.255
+    d_right = 0.902
+    d_gap = 0.012
+    d_sub_w = (d_right - d_left - 2 * d_gap) / 3.0
+    pos_d0 = ax_d_list[0].get_position()
+    for i, ax_d in enumerate(ax_d_list):
+        ax_d.set_position([d_left + i * (d_sub_w + d_gap), pos_d0.y0, d_sub_w, pos_d0.height])
+
     fig.canvas.draw()
 
     # -------------------------------------------------------------------------
@@ -1333,15 +1366,16 @@ def plot_relationships(
     pos_c = ax_c.get_position()
     pos_d_mid = ax_d_list[1].get_position()
 
-    arrow_style = "Simple,tail_width=3.2,head_width=12,head_length=11"
+    arrow_style = "Simple,tail_width=3.2,head_width=11.5,head_length=10.5"
     arrow_color = "#2c3e50"
 
-    x_ab = pos_a.x0 + 0.50 * pos_a.width
-    y_a_bot = pos_a.y0 - 0.036
-    y_b_top = pos_b.y1 + 0.022
+    # Arrow 1: A -> B (horizontal, from right edge of Panel A to left of Panel B)
+    x_a_right = pos_a.x1 + 0.008
+    x_b_left = pos_b.x0 - 0.026
+    y_ab = pos_b.y0 + 0.50 * pos_b.height
     arr_ab = FancyArrowPatch(
-        (x_ab, y_a_bot),
-        (x_ab, y_b_top),
+        (x_a_right, y_ab),
+        (x_b_left, y_ab),
         transform=fig.transFigure,
         arrowstyle=arrow_style,
         color=arrow_color,
@@ -1350,12 +1384,13 @@ def plot_relationships(
     )
     fig.add_artist(arr_ab)
 
-    x_a_right = pos_a.x1 + 0.012
-    x_c_left = pos_c.x0 - 0.075
-    y_ac = pos_c.y0 + 0.50 * pos_c.height
+    # Arrow 2: A -> C (vertical, from bottom center of Panel A down to top of Panel C)
+    x_ac = pos_a.x0 + 0.50 * pos_a.width
+    y_a_bot = pos_a.y0 - 0.028
+    y_c_top = pos_c.y1 + 0.022
     arr_ac = FancyArrowPatch(
-        (x_a_right, y_ac),
-        (x_c_left, y_ac),
+        (x_ac, y_a_bot),
+        (x_ac, y_c_top),
         transform=fig.transFigure,
         arrowstyle=arrow_style,
         color=arrow_color,
@@ -1364,9 +1399,10 @@ def plot_relationships(
     )
     fig.add_artist(arr_ac)
 
+    # Arrow 3: C -> D (vertical, from bottom center of Panel C down to top of Panel D)
     x_cd = pos_d_mid.x0 + 0.50 * pos_d_mid.width
-    y_c_bot = pos_c.y0 - 0.036
-    y_d_top = pos_d_mid.y1 + 0.036
+    y_c_bot = pos_c.y0 - 0.026
+    y_d_top = pos_d_mid.y1 + 0.026
     arr_cd = FancyArrowPatch(
         (x_cd, y_c_bot),
         (x_cd, y_d_top),
@@ -1379,7 +1415,9 @@ def plot_relationships(
     fig.add_artist(arr_cd)
 
     rel_fig_path = os.path.join(evi_exp_res_dir, "soft_optimization_relationships.png")
-    fig.savefig(rel_fig_path, dpi=220, bbox_inches="tight")
+    rel_fig_path2 = os.path.join(evi_exp_res_dir, "soft_optimization_relationships_small.png")
+    fig.savefig(rel_fig_path, dpi=400, bbox_inches="tight")
+    fig.savefig(rel_fig_path2, dpi=100, bbox_inches="tight")
     plt.close(fig)
     print(f"\n[Saved unified 4-panel figure to: {rel_fig_path}]")
 
