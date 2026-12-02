@@ -66,14 +66,10 @@ ONTOLOGY_TITLES = {
     "CC": "Cellular Component (CC)",
 }
 
-QUALITY_THRESHOLDS = {
-    "ELITE": (">=", 0.90),
-    "GOOD": (">=", 0.85),
-    "POOR": ("<", 0.50),
-}
+ELITE_THRESHOLD = 0.90
 
 # Nuclear rules ordered strictly by ascending BH-adjusted p-value (A = lowest p-value, H = largest p-value):
-NUCLEAR_RULE_LETTERS = {
+'''NUCLEAR_RULE_LETTERS = {
     "neg_below_pos": "A",
     "natural_polarity_split": "B",
     "pos_to_virtual_margin_relevant": "C",
@@ -82,23 +78,35 @@ NUCLEAR_RULE_LETTERS = {
     "virtual_neg_higher": "F",
     "conditional_neg_gt_real_neg_median": "G",
     "random_false_val_lt_conditional_not": "H",
+}'''
+NUCLEAR_RULE_LETTERS = {
+    "derived_neg_le_conditional_neg": "A",
+    "derived_neg_below_virtual_negs": "B",
+    "natural_polarity_split": "C",
+    "conditional_neg_gt_real_neg_median": "D",
+    "pos_to_virtual_margin_relevant": "E",
+    "neg_below_pos": "F",
+    "virtual_neg_higher": "G",
+    "random_false_val_lt_conditional_not": "H",
 }
 
 LETTER_TO_NUCLEAR_COL = {v: k for k, v in NUCLEAR_RULE_LETTERS.items()}
 
-# Apriori / composite rules named R1-R4 (ordered by ascending BH-adjusted p-value, matching A-H)
-COMPOSITE_RULE_NAMES = {
-    "conditional_neg_top_anchor": "R1",  # p = 6.8e-23 (lowest p-value)
-    "soft_tiers_2": "R2",                # p = 6.8e-20
-    "soft_tiers_strict_chain": "R3",     # p = 6.8e-19
-    "strict_4tier": "R4",                # p = 7.7e-14
-}
+# Optional cosmetic display names keyed strictly by mined formula (used ONLY for plot aesthetics;
+# unnamed mined formulas automatically fall back to their raw formula string).
+'''COMPOSITE_DISPLAY_NAMES = {
+    "B ∧ D ∧ G ∧ H": "Polarity Split with Dominant CD-",
+    "B ∧ C ∧ H": "DE- ≤ RF- < CD- and Neg < Pos",
+    "C ∧ G ∧ H": "Real- < RF- < CD- < Pos",
+    "A ∧ F": "Real- < Virt- < Pos",
+    "B ∧ F": "Real- < Virt- < 0.5 < Pos",
+}'''
 
-COMPOSITE_RULE_EXPRESSIONS = {
-    "conditional_neg_top_anchor": "B ∧ D ∧ G ∧ H",
-    "soft_tiers_2": "B ∧ E ∧ (F ∨ H)",
-    "soft_tiers_strict_chain": "A ∧ E ∧ H",
-    "strict_4tier": "A ∧ F ∧ H",
+COMPOSITE_DISPLAY_NAMES = {
+    "B ∧ C ∧ H": "DE- ≤ RF- < CD- and Neg < Pos",
+    "C ∧ G ∧ H": "Real- < RF- < CD- < Pos",
+    "F ∧ G": "Real- < Virt- < Pos",
+    "C ∧ G": "Real- < Virt- < 0.5 < Pos",
 }
 
 ONTOLOGY_SPEARMAN_COLORS = {
@@ -123,49 +131,32 @@ def parse_label_name(name):
         "curated_not": "Curated- (CT-)",
         "derived_not": "Derived- (DE-)",
         "phylo_not": "Phylogenetic- (PHY-)",
-        "pos_neg_inversion_count": "Pos/Neg Inversion Count",
         "pos_to_virtual_margin": "Marg(Virt-,Pos)",
         "virtual_to_real_margin": "Marg(Real-,Virt-)",
-        "neg_virt_real_center_diff": "Neg Virt-to-Real Center Diff",
-        "real_neg_mean": "Avg(Real-)",
         "real_neg_median": "Med(Real-)",
-        "virtual_neg_mean": "Avg(Virtual-)",
-        "real_neg_spread": "Spread(Real-)",
-        "soft_tiers_strict_chain": "DE- ≤ RF- < CD- & Neg < Pos",
-        "soft_tiers_2": "DE- ≤ CD- < 0.5 < Pos\n& (RF- ≤ CD- or Real- < Virt-)",
-        "conditional_neg_top_anchor": "Polarity Split with Dominant CD-",
-        "strict_4tier": "Real- < RF- < CD- < Pos",
         "neg_below_pos": "Neg < Pos",
         "natural_polarity_split": "Neg < 0.5 < Pos",
         "pos_to_virtual_margin_relevant": "Marg(Virt-,Pos) ≥ 0.13",
-        "pos_far_from_middle": "Pos ≥ 0.56",
         "derived_neg_below_virtual_negs": "DE- ≤ Virt-",
-        "derived_neg_below_virtual_neg_mean": "DE- ≤ Avg(Virt-)",
         "derived_neg_le_conditional_neg": "DE- ≤ CD-",
         "conditional_neg_gt_real_neg_median": "Med(Real-) < CD-",
         "virtual_neg_higher": "Real- < Virt-",
         "random_false_val_lt_conditional_not": "RF- < CD-",
-        "phylo_pos_gt_curated_pos": "CT+ < PHY+",
-        "curated_neg_lt_phylo_neg": "CT- < PHY-",
-        "IS_MF": "Ontology = MF",
-        "IS_CC": "Ontology = CC",
-        "IS_BP": "Ontology = BP",
     }
     return alt_names.get(name, name)
 
 
-def format_rule_axis_label(col_name):
-    """Format boolean rule names for Panel D with [A]-[H] for atomic rules and [R1]-[R4] for apriori rules."""
-    base_name = parse_label_name(col_name)
+def format_rule_axis_label(col_name, composite_rank_tags=None):
+    """Format boolean rule names for Panel D: [A]-[H] for atomic rules and [R1]-[R4] for mined composite rules."""
     if col_name in NUCLEAR_RULE_LETTERS:
         letter = NUCLEAR_RULE_LETTERS[col_name]
-        return f"[{letter}] {base_name}"
-    if col_name in COMPOSITE_RULE_EXPRESSIONS:
-        r_tag = COMPOSITE_RULE_NAMES.get(col_name, "")
-        expr = COMPOSITE_RULE_EXPRESSIONS[col_name]
-        prefix = f"[{r_tag}] " if r_tag else ""
-        return f"{prefix}{base_name}\n({expr})"
-    return base_name
+        return f"[{letter}] {parse_label_name(col_name)}"
+    r_tag = (composite_rank_tags or {}).get(col_name, "")
+    prefix = f"[{r_tag}] " if r_tag else ""
+    pretty_name = COMPOSITE_DISPLAY_NAMES.get(col_name)
+    if pretty_name:
+        return f"{prefix}{pretty_name}\n({col_name})"
+    return f"{prefix}{col_name}"
 
 
 def adjust_pvalues_bh(p_vals):
@@ -195,17 +186,6 @@ def format_pvalue_number(p_val):
     return f"{p_val:.2f}"
 
 
-def assign_exclusive_quality_tier(row):
-    """Assign each run to its mutually exclusive simplified quality tier."""
-    if row["ELITE"]:
-        return "1. ELITE (Norm >= 0.90)"
-    if row["GOOD"]:
-        return "2. GOOD (Norm 0.85-0.90)"
-    if row["POOR"]:
-        return "4. POOR (Norm < 0.50)"
-    return "3. MODERATE (Norm 0.50-0.85)"
-
-
 # =============================================================================
 # 1. DATA LOADING & PREPROCESSING
 # =============================================================================
@@ -224,18 +204,15 @@ def resolve_paths_and_load_data(arg_path):
     df = df[df["Ontology"].isin(ONTOLOGIES)].copy()
     print("Loaded columns:", df.columns.tolist())
 
-    score_cols = ["Sort Score", "OWA Score", "CWA Score"]
     ont_normalized_chunks = []
     for _, ont_rows in df.groupby("Ontology"):
         new_chunk = ont_rows.copy()
-        for sc_col in score_cols:
-            if sc_col in new_chunk.columns:
-                min_val = new_chunk[sc_col].min()
-                max_val = new_chunk[sc_col].max()
-                denom = (max_val - min_val) if max_val != min_val else 1.0
-                new_chunk[f"{sc_col} Norm"] = (
-                    (new_chunk[sc_col] - min_val) / denom
-                ).fillna(0.0)
+        min_val = new_chunk["Sort Score"].min()
+        max_val = new_chunk["Sort Score"].max()
+        denom = (max_val - min_val) if max_val != min_val else 1.0
+        new_chunk["Sort Score Norm"] = (
+            (new_chunk["Sort Score"] - min_val) / denom
+        ).fillna(0.0)
         ont_normalized_chunks.append(new_chunk)
 
     df = pd.concat(ont_normalized_chunks, ignore_index=True)
@@ -582,111 +559,77 @@ def draw_panel_b_evi_values_scale(ax, df):
 # 3. FEATURE ENGINEERING (SIMPLIFIED QUALITY TIERS, NUCLEAR & COMPOSITE RULES)
 # =============================================================================
 def engineer_features(df):
-    """Engineer simplified boxplot-aligned quality tiers, nuclear rules [A]-[H], and margins."""
+    """Engineer ELITE flag, the 3 continuous margin/median features, and atomic rules [A]-[H]."""
     target_score_col = "Sort Score Norm" if "Sort Score Norm" in df.columns else "Sort Score"
-
-    for tier_name, (op, thr) in QUALITY_THRESHOLDS.items():
-        if op == ">=":
-            df[tier_name] = df[target_score_col] >= thr
-        else:
-            df[tier_name] = df[target_score_col] < thr
+    df["ELITE"] = df[target_score_col] >= ELITE_THRESHOLD
 
     all_neg_max = df[NEG_LABELS].max(axis=1)
     pos_min = df[POS_LABELS].min(axis=1)
     virt_min = df[VIRT_NEG_COLS].min(axis=1)
     virt_max = df[VIRT_NEG_COLS].max(axis=1)
-    real_min = df[REAL_NEG_COLS].min(axis=1)
     real_max = df[REAL_NEG_COLS].max(axis=1)
 
-    df["pos_neg_inversion_count"] = sum(
-        (df[n] >= df[p]).astype(int) for n in NEG_LABELS for p in POS_LABELS
-    )
     df["pos_to_virtual_margin"] = pos_min - virt_max
     df["virtual_to_real_margin"] = virt_min - real_max
-    df["real_neg_mean"] = df[REAL_NEG_COLS].mean(axis=1)
     df["real_neg_median"] = df[REAL_NEG_COLS].median(axis=1)
-    df["virtual_neg_mean"] = df[VIRT_NEG_COLS].mean(axis=1)
-    df["neg_virt_real_center_diff"] = df["virtual_neg_mean"] - df["real_neg_mean"]
-    df["real_neg_spread"] = real_max - real_min
 
-    # Nuclear rules [A]-[H] ordered by ascending BH-adjusted p-value (A = lowest p-value)
-    df["neg_below_pos"] = all_neg_max < pos_min                                      # [A]
-    df["natural_polarity_split"] = (all_neg_max < 0.50) & (pos_min > 0.50)           # [B]
-    df["pos_to_virtual_margin_relevant"] = df["pos_to_virtual_margin"] >= 0.126      # [C]
-    df["derived_neg_le_conditional_neg"] = df["derived_not"] <= df["conditional_not"]  # [D]
-    df["derived_neg_below_virtual_negs"] = df["derived_not"] <= virt_min             # [E]
-    df["virtual_neg_higher"] = real_max < virt_min                                   # [F]
+    # Atomic (nuclear) rules [A]-[H] ordered by ascending BH-adjusted p-value
+    df["neg_below_pos"] = all_neg_max < pos_min                                             # [A]
+    df["natural_polarity_split"] = (all_neg_max < 0.50) & (pos_min > 0.50)                  # [B]
+    df["pos_to_virtual_margin_relevant"] = df["pos_to_virtual_margin"] >= 0.126             # [C]
+    df["derived_neg_le_conditional_neg"] = df["derived_not"] <= df["conditional_not"]       # [D]
+    df["derived_neg_below_virtual_negs"] = df["derived_not"] <= virt_min                    # [E]
+    df["virtual_neg_higher"] = real_max < virt_min                                          # [F]
     df["conditional_neg_gt_real_neg_median"] = df["conditional_not"] > df["real_neg_median"]  # [G]
     df["random_false_val_lt_conditional_not"] = df["Random False Val"] <= df["conditional_not"]  # [H]
 
-    # Composite / apriori rules [R1]-[R4]
-    df["conditional_neg_top_anchor"] = (
-        df["natural_polarity_split"]
-        & df["derived_neg_le_conditional_neg"]
-        & df["conditional_neg_gt_real_neg_median"]
-        & df["random_false_val_lt_conditional_not"]
-    )  # [R1] (B ∧ D ∧ G ∧ H)
-    df["soft_tiers_2"] = (
-        df["natural_polarity_split"]
-        & df["derived_neg_below_virtual_negs"]
-        & (df["virtual_neg_higher"] | df["random_false_val_lt_conditional_not"])
-    )  # [R2] (B ∧ E ∧ (F ∨ H))
-    df["soft_tiers_strict_chain"] = (
-        df["neg_below_pos"]
-        & df["derived_neg_below_virtual_negs"]
-        & df["random_false_val_lt_conditional_not"]
-    )  # [R3] (A ∧ E ∧ H)
-    df["strict_4tier"] = (
-        df["neg_below_pos"]
-        & df["virtual_neg_higher"]
-        & df["random_false_val_lt_conditional_not"]
-    )  # [R4] (A ∧ F ∧ H)
-
     nuclear_cols = list(NUCLEAR_RULE_LETTERS.keys())
-    composite_cols = list(COMPOSITE_RULE_EXPRESSIONS.keys())
-    bool_pattern_cols = nuclear_cols + composite_cols
-
     cont_engineered_cols = [
         "pos_to_virtual_margin",
         "virtual_to_real_margin",
         "real_neg_median",
     ]
 
-    for col in bool_pattern_cols:
+    for col in nuclear_cols:
         df[col] = df[col].astype(bool)
 
-    df["Ontology_Rank"] = (
-        df.groupby("Ontology")["Sort Score"]
-        .rank(ascending=False, method="min")
-        .astype(int)
-    )
-    df["Quality_Tier"] = df.apply(assign_exclusive_quality_tier, axis=1)
-
-    return df, nuclear_cols, bool_pattern_cols, cont_engineered_cols, target_score_col
+    return df, nuclear_cols, cont_engineered_cols, target_score_col
 
 
 # =============================================================================
 # 4. ALGORITHMIC COMPOSITE RULE MINING FROM NUCLEAR RULES [A]-[H] ONLY
 # =============================================================================
-def mine_composite_rules_from_nuclear(df, evi_exp_res_dir, min_support=0.07, min_confidence=0.74):
-    """Mine composite boolean rules strictly from nuclear rules [A]-[H] and (F ∨ H)."""
+def evaluate_mined_formula(df, formula_str):
+    """Evaluate a mined conjunction formula (e.g. 'A ∧ E ∧ H') on df using NUCLEAR_RULE_LETTERS."""
+    atoms = [tok.strip() for tok in formula_str.split("∧")]
+    mask = pd.Series(True, index=df.index)
+    for atom in atoms:
+        col = LETTER_TO_NUCLEAR_COL[atom]
+        mask &= df[col].astype(bool)
+    return mask.astype(bool)
+
+
+def mine_composite_rules_from_nuclear(
+    df,
+    evi_exp_res_dir,
+    min_support=0.07,
+    min_confidence=0.74,
+    top_k=4,
+):
+    """
+    Purely data-driven composite rule mining strictly from atomic rules [A]-[H] (length 2..4)
+    targeting ELITE runs (Norm >= 0.90).
+    Returns (mined_rules_df, top_composite_formulas) where top_composite_formulas are the
+    top `top_k` mined rules for Subset == 'All_Runs'.
+    """
     atom_df = pd.DataFrame(index=df.index)
     for col, letter in NUCLEAR_RULE_LETTERS.items():
         atom_df[letter] = df[col].astype(bool)
-    atom_df["(F ∨ H)"] = atom_df["F"] | atom_df["H"]
-    cand_atoms = ["A", "B", "C", "D", "E", "F", "G", "H", "(F ∨ H)"]
-
-    known_composite_tags = {
-        "B ∧ D ∧ G ∧ H": "[R1] Polarity Split with Dominant CD-",
-        "B ∧ E ∧ (F ∨ H)": "[R2] DE- ≤ CD- < 0.5 < Pos & (RF- ≤ CD- or Real- < Virt-)",
-        "A ∧ E ∧ H": "[R3] DE- ≤ RF- < CD- & Neg < Pos",
-        "A ∧ F ∧ H": "[R4] Real- < RF- < CD- < Pos",
-    }
+    cand_atoms = ["A", "B", "C", "D", "E", "F", "G", "H"]
 
     subsets = [("All_Runs", df.index)] + [
         (ont, df[df["Ontology"] == ont].index) for ont in ONTOLOGIES
     ]
-    target_tiers = ["ELITE", "GOOD"]
 
     all_mined_rows = []
     for subset_name, sub_idx in subsets:
@@ -694,211 +637,244 @@ def mine_composite_rules_from_nuclear(df, evi_exp_res_dir, min_support=0.07, min
         sub_df = df.loc[sub_idx]
         n_tot = len(sub_df)
 
-        for t_col in target_tiers:
-            t_vec = sub_df[t_col].to_numpy(dtype=bool)
-            n_target = int(t_vec.sum())
-            if n_target == 0:
+        t_vec = sub_df["ELITE"].to_numpy(dtype=bool)
+        n_target = int(t_vec.sum())
+        if n_target == 0:
+            continue
+        base_rate = n_target / n_tot
+
+        trans = sub_atoms[cand_atoms].copy()
+        trans["ELITE"] = t_vec
+        if HAS_MLXTEND:
+            freq = apriori(trans, min_support=min_support, use_colnames=True, max_len=5)
+            raw_ar = association_rules(freq, metric="confidence", min_threshold=min_confidence)
+            raw_ar = raw_ar[
+                raw_ar["consequents"].apply(lambda s: s == frozenset(["ELITE"]))
+            ]
+            candidate_sets = [
+                tuple(sorted(ants, key=lambda x: cand_atoms.index(x)))
+                for ants in raw_ar["antecedents"]
+                if 2 <= len(ants) <= 4
+            ]
+        else:
+            candidate_sets = [
+                comb
+                for k in range(2, 5)
+                for comb in combinations(cand_atoms, k)
+            ]
+
+        cand_records = []
+        for comb in candidate_sets:
+            mask = sub_atoms[list(comb)].all(axis=1).to_numpy(dtype=bool)
+            n_ant = int(mask.sum())
+            if n_ant == 0:
                 continue
-            base_rate = n_target / n_tot
+            tp = int((mask & t_vec).sum())
+            if tp / n_tot < min_support:
+                continue
+            conf = tp / n_ant
+            if conf < min_confidence:
+                continue
 
-            trans = sub_atoms[cand_atoms].copy()
-            trans[t_col] = t_vec
-            if HAS_MLXTEND:
-                freq = apriori(trans, min_support=min_support, use_colnames=True, max_len=5)
-                raw_ar = association_rules(freq, metric="confidence", min_threshold=min_confidence)
-                raw_ar = raw_ar[
-                    raw_ar["consequents"].apply(lambda s: s == frozenset([t_col]))
-                ]
-                candidate_sets = [
-                    tuple(sorted(ants, key=lambda x: cand_atoms.index(x)))
-                    for ants in raw_ar["antecedents"]
-                    if len(ants) <= 4 and not ("(F ∨ H)" in ants and ("F" in ants or "H" in ants))
-                ]
-            else:
-                candidate_sets = [
-                    comb
-                    for k in range(1, 5)
-                    for comb in combinations(cand_atoms, k)
-                    if not ("(F ∨ H)" in comb and ("F" in comb or "H" in comb))
-                ]
-
-            cand_records = []
-            for comb in candidate_sets:
-                mask = sub_atoms[list(comb)].all(axis=1).to_numpy(dtype=bool)
-                n_ant = int(mask.sum())
-                if n_ant == 0:
-                    continue
-                tp = int((mask & t_vec).sum())
-                if tp / n_tot < min_support:
-                    continue
-                conf = tp / n_ant
-                if conf < min_confidence:
-                    continue
-
-                is_minimal = True
-                for sub_k in range(1, len(comb)):
-                    for sub_c in combinations(comb, sub_k):
-                        if int(sub_atoms[list(sub_c)].all(axis=1).sum()) == n_ant:
-                            is_minimal = False
-                            break
-                    if not is_minimal:
+            # Strict minimality: exclude if any proper subset yields the exact same matched rows
+            is_minimal = True
+            for sub_k in range(1, len(comb)):
+                for sub_c in combinations(comb, sub_k):
+                    if int(sub_atoms[list(sub_c)].all(axis=1).sum()) == n_ant:
+                        is_minimal = False
                         break
                 if not is_minimal:
-                    continue
-
-                rec = tp / n_target
-                lift = conf / base_rate
-                f1 = 2.0 * conf * rec / (conf + rec) if (conf + rec) > 0 else 0.0
-                b = n_ant - tp
-                c = n_target - tp
-                d = n_tot - tp - b - c
-                _, p_val = stats.fisher_exact([[tp, b], [c, d]], alternative="greater")
-
-                expr_str = " ∧ ".join(comb)
-                cand_records.append({
-                    "Subset": subset_name,
-                    "Quality_Target": t_col,
-                    "Mined_Formula": expr_str,
-                    "Rule_Identity": known_composite_tags.get(expr_str, "Additional Mined Rule"),
-                    "Atoms": comb,
-                    "Mask": tuple(mask.tolist()),
-                    "Rule_Length": len(comb),
-                    "N_Match": tp,
-                    "N_Rule_True": n_ant,
-                    "Support": round(tp / n_tot, 4),
-                    "Confidence": round(conf, 4),
-                    "Recall": round(rec, 4),
-                    "Lift": round(lift, 4),
-                    "F1_Score": round(f1, 4),
-                    "Mean_Norm_Score": round(float(sub_df.loc[mask, "Sort Score Norm"].mean()), 4),
-                    "Min_Norm_Score": round(float(sub_df.loc[mask, "Sort Score Norm"].min()), 4),
-                    "Fisher_p_value": float(p_val),
-                })
-
-            if not cand_records:
+                    break
+            if not is_minimal:
                 continue
 
-            c_df = pd.DataFrame(cand_records)
+            rec = tp / n_target
+            lift = conf / base_rate
+            f1 = 2.0 * conf * rec / (conf + rec) if (conf + rec) > 0 else 0.0
+            b = n_ant - tp
+            c = n_target - tp
+            d = n_tot - tp - b - c
+            _, p_val = stats.fisher_exact([[tp, b], [c, d]], alternative="greater")
 
-            def priority_key(row):
-                atoms = row["Atoms"]
-                has_c = 1 if "C" in atoms else 0
-                has_disj = 1 if "(F ∨ H)" in atoms else 0
-                return (row["Rule_Length"], has_c, has_disj, atoms)
+            cand_records.append({
+                "Subset": subset_name,
+                "Mined_Formula": " ∧ ".join(comb),
+                "_Rule_Length": len(comb),
+                "_Atoms": comb,
+                "_Mask": tuple(mask.tolist()),
+                "N_Match": tp,
+                "N_Rule_True": n_ant,
+                "Support": round(tp / n_tot, 4),
+                "Confidence": round(conf, 4),
+                "Recall": round(rec, 4),
+                "Lift": round(lift, 4),
+                "F1_Score": round(f1, 4),
+                "_Fisher_p_raw": float(p_val),
+            })
 
-            c_df["_prio"] = c_df.apply(priority_key, axis=1)
-            c_df = (
-                c_df.sort_values("_prio")
-                .drop_duplicates(subset=["Mask"], keep="first")
-                .drop(columns=["_prio"])
-            )
+        if not cand_records:
+            continue
 
-            kept_idx = []
-            for idx, r in c_df.iterrows():
-                comb = r["Atoms"]
-                conf = r["Confidence"]
-                dominated = False
-                for sub_k in range(1, len(comb)):
-                    for sub_c in combinations(comb, sub_k):
-                        sub_m = sub_atoms[list(sub_c)].all(axis=1).to_numpy(dtype=bool)
-                        sub_n = int(sub_m.sum())
-                        if sub_n > 0:
-                            sub_conf = int((sub_m & t_vec).sum()) / sub_n
-                            if sub_conf >= conf - 1e-9:
-                                dominated = True
-                                break
-                    if dominated:
-                        break
-                if not dominated:
-                    kept_idx.append(idx)
+        c_df = pd.DataFrame(cand_records)
+        # Deduplicate identical masks unbiasedly by shortest length, then canonical formula
+        c_df = (
+            c_df.sort_values(["_Rule_Length", "Mined_Formula"])
+            .drop_duplicates(subset=["_Mask"], keep="first")
+        )
 
-            c_df = c_df.loc[kept_idx].copy()
-            if not c_df.empty:
-                c_df["Fisher_p_adj_BH"] = adjust_pvalues_bh(c_df["Fisher_p_value"].to_numpy())
-                c_df = c_df.sort_values(
-                    by=["Confidence", "F1_Score", "Lift", "Mean_Norm_Score"],
-                    ascending=[False, False, False, False],
-                ).drop(columns=["Atoms", "Mask"])
-                all_mined_rows.append(c_df)
+        # Non-redundancy filter: keep only rules that strictly improve confidence over every proper subset
+        kept_idx = []
+        for idx, r in c_df.iterrows():
+            comb = r["_Atoms"]
+            conf = r["Confidence"]
+            dominated = False
+            for sub_k in range(1, len(comb)):
+                for sub_c in combinations(comb, sub_k):
+                    sub_m = sub_atoms[list(sub_c)].all(axis=1).to_numpy(dtype=bool)
+                    sub_n = int(sub_m.sum())
+                    if sub_n > 0:
+                        sub_conf = int((sub_m & t_vec).sum()) / sub_n
+                        if sub_conf >= conf - 1e-9:
+                            dominated = True
+                            break
+                if dominated:
+                    break
+            if not dominated:
+                kept_idx.append(idx)
+
+        c_df = c_df.loc[kept_idx].copy()
+        if not c_df.empty:
+            c_df = c_df.sort_values(
+                by=["Confidence", "F1_Score", "Lift"],
+                ascending=[False, False, False],
+            ).drop(columns=["_Rule_Length", "_Atoms", "_Mask"])
+            all_mined_rows.append(c_df)
 
     mined_rules_df = pd.concat(all_mined_rows, ignore_index=True) if all_mined_rows else pd.DataFrame()
-    mined_out_path = os.path.join(evi_exp_res_dir, "soft_label_association_rules.tsv")
-    mined_rules_df.to_csv(mined_out_path, sep="\t", index=False)
-    return mined_rules_df
+
+    # Select top `top_k` composite rules directly from All_Runs (ELITE)
+    elite_all = mined_rules_df[mined_rules_df["Subset"] == "All_Runs"]
+    top_composite_formulas = elite_all["Mined_Formula"].head(top_k).tolist()
+    for formula in top_composite_formulas:
+        df[formula] = evaluate_mined_formula(df, formula)
+
+    return mined_rules_df, top_composite_formulas
 
 
 # =============================================================================
 # 5. STATISTICAL HYPOTHESIS TESTS ON BOOLEAN PATTERNS (ALL & PER ONTOLOGY)
 # =============================================================================
-def analyze_boolean_patterns(df, bool_pattern_cols, target_score_col, evi_exp_res_dir):
-    """Run Mann-Whitney U, Point-Biserial, Rank-Biserial, and BH-FDR correction."""
+def analyze_boolean_patterns(
+    df,
+    nuclear_cols,
+    mined_composite_cols,
+    mined_rules_df,
+    target_score_col,
+    evi_exp_res_dir,
+):
+    """
+    Evaluate all Boolean rules (atomic + top mined composite) via one-sided Fisher's exact test,
+    and apply a SINGLE unified Benjamini-Hochberg FDR adjustment per subset across ALL atomic
+    and ALL mined composite rules simultaneously so p-values match identically across all tables.
+    """
+    bool_pattern_cols = list(nuclear_cols) + list(mined_composite_cols)
+    mined_set = set(mined_composite_cols)
     subsets = [("All_Runs", df)] + [
         (ont, df[df["Ontology"] == ont]) for ont in ONTOLOGIES
     ]
 
+    mined_rules_df = mined_rules_df.copy()
+    if not mined_rules_df.empty:
+        mined_rules_df["Fisher_p_adj_BH"] = np.nan
+
     pattern_stats_rows = []
     for subset_name, sub_df in subsets:
         score_col = target_score_col if subset_name == "All_Runs" else "Sort Score"
-        y_sub = sub_df[score_col]
+        t_vec = sub_df["ELITE"].to_numpy(dtype=bool)
+        n_tot = len(sub_df)
+        tot_elite = int(t_vec.sum())
+        base_rate = tot_elite / max(n_tot, 1)
 
-        tot_elite = int(sub_df["ELITE"].sum())
         subset_rows = []
+        # Map unique rule key -> raw Fisher p-value across ALL rules in this subset (atomic + all mined)
+        raw_p_by_key = {}
+
         for pat in bool_pattern_cols:
-            mask = sub_df[pat].astype(bool)
+            mask = sub_df[pat].to_numpy(dtype=bool)
             grp_true = sub_df.loc[mask, score_col]
             grp_false = sub_df.loc[~mask, score_col]
             if len(grp_true) == 0 or len(grp_false) == 0:
                 continue
-            u_stat, p_val = stats.mannwhitneyu(grp_true, grp_false, alternative="two-sided")
-            pb_r, _ = stats.pointbiserialr(mask.astype(int), y_sub)
-            r_rb = (2.0 * u_stat) / (len(grp_true) * len(grp_false)) - 1.0
 
-            elite_in_true = int(sub_df.loc[mask, "ELITE"].sum())
-            good_in_true = int(sub_df.loc[mask, "GOOD"].sum())
-            poor_in_true = int(sub_df.loc[mask, "POOR"].sum())
-            elite_recall = elite_in_true / max(tot_elite, 1)
-            good_prec = good_in_true / max(len(grp_true), 1)
-            rule_cat = "Composite Rule" if pat in COMPOSITE_RULE_EXPRESSIONS else "Nuclear Rule"
+            tp = int((mask & t_vec).sum())
+            fp = int((mask & ~t_vec).sum())
+            fn = int((~mask & t_vec).sum())
+            tn = int((~mask & ~t_vec).sum())
+            _, p_val = stats.fisher_exact([[tp, fp], [fn, tn]], alternative="greater")
 
+            elite_prec = tp / max(len(grp_true), 1)
+            elite_recall = tp / max(tot_elite, 1)
+            elite_lift = elite_prec / base_rate if base_rate > 0 else 0.0
+            rule_cat = "Mined Composite Rule" if pat in mined_set else "Nuclear Rule"
+
+            raw_p_by_key[pat] = float(p_val)
             subset_rows.append({
                 "Subset": subset_name,
                 "Rule_Label": format_rule_axis_label(pat).replace("\n", " "),
                 "Rule_Category": rule_cat,
-                "Mean_Diff": round(grp_true.mean() - grp_false.mean(), 4),
-                "MannWhitney_p_adj_BH": np.nan,
-                "Rank_Biserial_Effect": round(r_rb, 4),
-                "Mean_Score_True": round(grp_true.mean(), 4),
-                "Mean_Score_False": round(grp_false.mean(), 4),
-                "Median_Score_True": round(grp_true.median(), 4),
-                "Median_Score_False": round(grp_false.median(), 4),
                 "N_True": len(grp_true),
                 "N_False": len(grp_false),
-                "ELITE_in_True": elite_in_true,
-                "ELITE_Recall": round(elite_recall, 4),
-                "GOOD_Precision": round(good_prec, 4),
-                "POOR_in_True": poor_in_true,
-                "Point_Biserial_r": round(pb_r, 4),
-                "MannWhitney_p_value": p_val,
+                "Median_Score_True": round(float(grp_true.median()), 4),
+                "Median_Score_False": round(float(grp_false.median()), 4),
+                "ELITE_in_True": tp,
+                "ELITE_Precision": round(float(elite_prec), 4),
+                "ELITE_Recall": round(float(elite_recall), 4),
+                "ELITE_Lift": round(float(elite_lift), 4),
+                "Fisher_p_adj_BH": np.nan,
                 "Pattern": pat,
             })
 
-        if subset_rows:
-            adj_p = adjust_pvalues_bh([r["MannWhitney_p_value"] for r in subset_rows])
-            for r, p_adj in zip(subset_rows, adj_p):
-                r["MannWhitney_p_adj_BH"] = float(p_adj)
+        # Add all additional mined composite rules in this subset into the SAME BH family
+        if not mined_rules_df.empty:
+            sub_mined = mined_rules_df[mined_rules_df["Subset"] == subset_name]
+            for _, mrow in sub_mined.iterrows():
+                formula = mrow["Mined_Formula"]
+                if formula not in raw_p_by_key:
+                    raw_p_by_key[formula] = float(mrow["_Fisher_p_raw"])
+
+        # Perform ONE unified BH-FDR adjustment across all unique rules in this subset
+        if raw_p_by_key:
+            keys = list(raw_p_by_key.keys())
+            adj_vals = adjust_pvalues_bh([raw_p_by_key[k] for k in keys])
+            adj_by_key = dict(zip(keys, [float(v) for v in adj_vals]))
+
+            for r in subset_rows:
+                r["Fisher_p_adj_BH"] = adj_by_key[r["Pattern"]]
             pattern_stats_rows.extend(subset_rows)
+
+            if not mined_rules_df.empty:
+                sub_mask = mined_rules_df["Subset"] == subset_name
+                mined_rules_df.loc[sub_mask, "Fisher_p_adj_BH"] = (
+                    mined_rules_df.loc[sub_mask, "Mined_Formula"].map(adj_by_key)
+                )
+
+    if not mined_rules_df.empty and "_Fisher_p_raw" in mined_rules_df.columns:
+        mined_rules_df = mined_rules_df.drop(columns=["_Fisher_p_raw"])
+
+    mined_out_path = os.path.join(evi_exp_res_dir, "soft_label_association_rules.tsv")
+    mined_rules_df.to_csv(mined_out_path, sep="\t", index=False)
 
     pattern_stats_df = pd.DataFrame(pattern_stats_rows)
     pattern_stats_path = os.path.join(evi_exp_res_dir, "soft_label_pattern_stats.tsv")
-    pattern_stats_df.to_csv(pattern_stats_path, sep="\t", index=False)
-    return pattern_stats_df
+    pattern_stats_df.drop(columns=["Pattern"]).to_csv(pattern_stats_path, sep="\t", index=False)
+    return pattern_stats_df, mined_rules_df
 
 
 # =============================================================================
-# 6. CONTINUOUS FEATURE CORRELATION ANALYSIS (SPEARMAN & PEARSON + BH-FDR)
+# 6. CONTINUOUS FEATURE CORRELATION ANALYSIS (SPEARMAN + BH-FDR)
 # =============================================================================
 def analyze_continuous_features(df, cont_engineered_cols, target_score_col, evi_exp_res_dir):
-    """Evaluate continuous soft labels and engineered margins via Spearman & Pearson correlations."""
+    """Evaluate continuous soft labels and engineered margins via Spearman rank correlation + BH-FDR."""
     float_cols = list(SOFT_LABEL_COLORS.keys()) + cont_engineered_cols
 
     subsets = [("All_Runs", df)] + [
@@ -911,32 +887,27 @@ def analyze_continuous_features(df, cont_engineered_cols, target_score_col, evi_
         y_score = sub_df[score_col]
 
         subset_rows = []
+        raw_sp_p = []
         for col in float_cols:
             sp_r, sp_p = stats.spearmanr(sub_df[col], y_score)
-            pe_r, pe_p = stats.pearsonr(sub_df[col], y_score)
+            raw_sp_p.append(float(sp_p))
             subset_rows.append({
                 "Subset": subset_name,
                 "Display_Name": parse_label_name(col),
                 "Feature_Group": "Engineered Margin" if col in cont_engineered_cols else "Raw Soft Label",
                 "Spearman_r": round(float(sp_r), 4),
                 "Spearman_p_adj_BH": np.nan,
-                "Pearson_r": round(float(pe_r), 4),
-                "Pearson_p_adj_BH": np.nan,
-                "Spearman_p": float(sp_p),
-                "Pearson_p": float(pe_p),
                 "Soft_Label": col,
             })
 
-        sp_adj = adjust_pvalues_bh([r["Spearman_p"] for r in subset_rows])
-        pe_adj = adjust_pvalues_bh([r["Pearson_p"] for r in subset_rows])
-        for r, s_a, p_a in zip(subset_rows, sp_adj, pe_adj):
+        sp_adj = adjust_pvalues_bh(raw_sp_p)
+        for r, s_a in zip(subset_rows, sp_adj):
             r["Spearman_p_adj_BH"] = float(s_a)
-            r["Pearson_p_adj_BH"] = float(p_a)
         float_rows.extend(subset_rows)
 
     float_stats_df = pd.DataFrame(float_rows)
     float_stats_path = os.path.join(evi_exp_res_dir, "soft_label_float_correlations.tsv")
-    float_stats_df.to_csv(float_stats_path, sep="\t", index=False)
+    float_stats_df.drop(columns=["Soft_Label"]).to_csv(float_stats_path, sep="\t", index=False)
     return float_stats_df
 
 
@@ -944,11 +915,15 @@ def analyze_continuous_features(df, cont_engineered_cols, target_score_col, evi_
 # 7. PUBLICATION-READY MULTI-SHEET EXCEL EXPORT
 # =============================================================================
 def export_publication_excel(df, float_stats_df, pattern_stats_df, mined_rules_df, out_excel_path):
-    """Build the multi-sheet Excel workbook."""
+    """Build the streamlined multi-sheet Excel workbook without internal keys or redundant columns."""
+    float_export = float_stats_df.drop(columns=["Soft_Label"], errors="ignore")
+    pattern_export = pattern_stats_df.drop(columns=["Pattern"], errors="ignore")
+    df_export = df.drop(columns=["Algorithm", "Parameters"], errors="ignore")
+
     with pd.ExcelWriter(out_excel_path, engine="openpyxl") as writer:
-        float_stats_df.to_excel(writer, sheet_name="1_Continuous_Features", index=False)
-        pattern_stats_df.to_excel(writer, sheet_name="2_Boolean_Rules", index=False)
-        df.to_excel(writer, sheet_name="3_All_300_Tests", index=False)
+        float_export.to_excel(writer, sheet_name="1_Continuous_Features", index=False)
+        pattern_export.to_excel(writer, sheet_name="2_Boolean_Rules", index=False)
+        df_export.to_excel(writer, sheet_name="3_All_300_Tests", index=False)
         mined_rules_df.to_excel(writer, sheet_name="4_Mined_Composite_Rules", index=False)
 
 
@@ -1051,7 +1026,8 @@ def plot_relationships(
     df,
     float_stats_df,
     pattern_stats_df,
-    bool_pattern_cols,
+    nuclear_cols,
+    mined_composite_cols,
     evi_exp_res_dir,
 ):
     """Create the unified 4-panel vertical portrait-page figure (`soft_optimization_relationships.png`)."""
@@ -1178,32 +1154,24 @@ def plot_relationships(
     # ROW 3: PANEL D (Full Width) — Patterns Associated With 'Elite' Performance
     # -------------------------------------------------------------------------
     pat_p_lookup = pattern_stats_df.set_index(["Subset", "Pattern"])
-
-    nuclear_cols_raw = [c for c in NUCLEAR_RULE_LETTERS.keys() if c in bool_pattern_cols]
-    composite_cols_raw = [
-        c
-        for c in [
-            "conditional_neg_top_anchor",
-            "soft_tiers_2",
-            "soft_tiers_strict_chain",
-            "strict_4tier",
-        ]
-        if c in bool_pattern_cols
-    ]
-
-    nuclear_cols = sorted(
-        nuclear_cols_raw,
-        key=lambda c: float(pat_p_lookup.loc[("All_Runs", c), "MannWhitney_p_adj_BH"]),
+    nuclear_cols.sort()
+    nuclear_cols_sorted = sorted(
+        nuclear_cols,
+        key=lambda c: float(pat_p_lookup.loc[("All_Runs", c), "Fisher_p_adj_BH"]),
         reverse=True,
     )
-    composite_cols = sorted(
-        composite_cols_raw,
-        key=lambda c: float(pat_p_lookup.loc[("All_Runs", c), "MannWhitney_p_adj_BH"]),
+    # Sort the dynamically mined top composite rules by descending p-value (largest at top, lowest at bottom)
+    composite_cols_sorted = sorted(
+        mined_composite_cols,
+        key=lambda c: float(pat_p_lookup.loc[("All_Runs", c), "Fisher_p_adj_BH"]),
         reverse=True,
     )
+    # Assign [R1]..[Rk] dynamically in ascending p-value order (R1 = lowest p-value at bottom, matching A-H)
+    composite_asc = list(reversed(composite_cols_sorted))
+    composite_rank_tags = {c: f"R{i + 1}" for i, c in enumerate(composite_asc)}
 
-    plot_bool_cols = nuclear_cols + composite_cols
-    ordered_labels = [format_rule_axis_label(c) for c in plot_bool_cols]
+    plot_bool_cols = nuclear_cols_sorted + composite_cols_sorted
+    ordered_labels = [format_rule_axis_label(c, composite_rank_tags) for c in plot_bool_cols]
 
     pat_long_df = df.melt(
         id_vars=["Ontology", "Sort Score"],
@@ -1213,7 +1181,9 @@ def plot_relationships(
     )
     pat_long_df["State"] = np.where(pat_long_df["State_Bool"], "True", "False")
     pat_long_df["Overall Score (%)"] = pat_long_df["Sort Score"] * 100.0
-    pat_long_df["Pattern_Label"] = pat_long_df["Pattern"].apply(format_rule_axis_label)
+    pat_long_df["Pattern_Label"] = pat_long_df["Pattern"].apply(
+        lambda c: format_rule_axis_label(c, composite_rank_tags)
+    )
 
     for idx_ont, (ont, ax_d) in enumerate(zip(ONTOLOGIES, ax_d_list)):
         ont_sub = pat_long_df[pat_long_df["Ontology"] == ont]
@@ -1294,7 +1264,7 @@ def plot_relationships(
 
         if idx_ont == len(ONTOLOGIES) - 1:
             for r_i, pat_col in enumerate(plot_bool_cols):
-                p_all = pat_p_lookup.loc[("All_Runs", pat_col), "MannWhitney_p_adj_BH"]
+                p_all = pat_p_lookup.loc[("All_Runs", pat_col), "Fisher_p_adj_BH"]
                 p_num = format_pvalue_number(p_all)
                 ax_d.text(
                     1.022,
@@ -1430,14 +1400,18 @@ def main():
         raise ValueError("Usage: python evidence_exploration-6-plot_soft_labels.py <path_to_results_dir_or_tsv>")
 
     df, evi_exp_res_dir = resolve_paths_and_load_data(sys.argv[1])
-    df, nuclear_cols, bool_pattern_cols, cont_engineered_cols, target_score_col = engineer_features(df)
+    df, nuclear_cols, cont_engineered_cols, target_score_col = engineer_features(df)
 
     plot_soft_label_scatter(df, evi_exp_res_dir)
+
+    mined_rules_df, mined_composite_cols = mine_composite_rules_from_nuclear(
+        df, evi_exp_res_dir, top_k=4
+    )
+    print("Top 4 mined composite rules (All_Runs -> ELITE):", mined_composite_cols)
     df.to_csv(os.path.join(evi_exp_res_dir, "df_engineered.csv"), index=False)
 
-    mined_rules_df = mine_composite_rules_from_nuclear(df, evi_exp_res_dir)
-    pattern_stats_df = analyze_boolean_patterns(
-        df, bool_pattern_cols, target_score_col, evi_exp_res_dir
+    pattern_stats_df, mined_rules_df = analyze_boolean_patterns(
+        df, nuclear_cols, mined_composite_cols, mined_rules_df, target_score_col, evi_exp_res_dir
     )
     float_stats_df = analyze_continuous_features(
         df, cont_engineered_cols, target_score_col, evi_exp_res_dir
@@ -1451,7 +1425,8 @@ def main():
         df,
         float_stats_df,
         pattern_stats_df,
-        bool_pattern_cols,
+        nuclear_cols,
+        mined_composite_cols,
         evi_exp_res_dir,
     )
 
